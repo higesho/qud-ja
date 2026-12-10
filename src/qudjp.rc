@@ -1,0 +1,37 @@
+#include <winver.h>
+
+#ifdef QJP_TEST
+2 RCDATA "../build/test/CoQJP.dll"
+#else
+2 RCDATA "../build/release/CoQJP.dll"
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041104b0"
+        BEGIN
+            VALUE "CompanyName", "higesho"
+            VALUE "FileDescription", "Caves of Qud Japanese patch"
+            VALUE "FileVersion", "1.0.0.0"
+            VALUE "InternalName", "version"
+            VALUE "LegalCopyright", "higesho (MIT License)"
+            VALUE "OriginalFilename", "version.dll"
+            VALUE "ProductName", "Caves of Qud JP"
+            VALUE "ProductVersion", "1.0.0.0"
+            VALUE "Comments", "https://higesho.github.io/qud-ja/"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x411, 1200
+    END
+END
