@@ -63,6 +63,44 @@ namespace CoQJP
                             + " pref " + t.preferredHeight + " en " + t.enabled + " act " + t.gameObject.activeInHierarchy + " | " + (t.text ?? "").Replace("\n", "\\n"));
                     }
                     return true;
+                case "histdump":
+                    {
+                        // 世界の歴史（出来事の属性、実体の属性・一覧）と日誌の文を、英語<TAB>訳<TAB>出どころ で書き出す
+                        var seen = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+                        var outl = new System.Collections.Generic.List<string>();
+                        int n = 0, ok = 0;
+                        Action<string, string> add = (src, v) =>
+                        {
+                            if (string.IsNullOrEmpty(v) || v.IndexOf(' ') < 0 || !seen.Add(v)) return;
+                            var ja = Tr.T(v); n++;
+                            if (ja != v && !System.Text.RegularExpressions.Regex.IsMatch(ja, "(?<![A-Za-z])[a-z]{2,}")) ok++;
+                            outl.Add(v.Replace("\n", "\\n") + "\t" + ja.Replace("\n", "\\n") + "\t" + src);
+                        };
+                        var h = XRL.The.Game?.sultanHistory;
+                        if (h != null)
+                        {
+                            foreach (var ev in h.events)
+                            {
+                                if (ev.eventProperties != null) foreach (var kv in ev.eventProperties) add("ev." + kv.Key, kv.Value);
+                                if (ev.entityProperties != null) foreach (var kv in ev.entityProperties) add("event." + kv.Key, kv.Value);
+                                if (ev.addedListProperties != null) foreach (var kv in ev.addedListProperties) foreach (var v in kv.Value) add("evlist." + kv.Key, v);
+                            }
+                            foreach (var e in h.entities)
+                            {
+                                var s = e.GetCurrentSnapshot();
+                                foreach (var kv in s.properties) add("ent." + kv.Key, kv.Value);
+                                foreach (var kv in s.listProperties) foreach (var v in kv.Value) add("entlist." + kv.Key, v);
+                            }
+                        }
+                        foreach (var note in Qud.API.JournalAPI.NotesByID.Values)
+                        {
+                            add("note." + note.GetType().Name, note.Text);
+                            add("notehist." + note.GetType().Name, note.History);
+                        }
+                        System.IO.File.WriteAllLines(System.IO.Path.Combine(Loader.Dir, "qudjp_hist.txt"), outl);
+                        sb.AppendLine("histdump " + n + " ok " + ok);
+                        return true;
+                    }
                 case "factint":
                     {
                         // 全派閥の関心事の句と、組み立て済みの説明文（訳す前の英語）を書き出す

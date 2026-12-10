@@ -54,6 +54,18 @@ namespace CoQJP
             foreach (var m in TT("XRL.GameText").GetMethods(BindingFlags.Static | BindingFlags.Public))
                 if (m.Name == "Process" && m.GetParameters().Length > 0 && m.GetParameters()[0].ParameterType == typeof(StringBuilder))
                     try { H.Patch(m, new HarmonyMethod(typeof(Patches).GetMethod(nameof(Process_Pre), ALL)), new HarmonyMethod(typeof(Patches).GetMethod(nameof(Process_Post), ALL))); } catch (Exception e) { Loader.Log("Process: " + e); }
+            // 世界・歴史・区画を作っている間は訳さない（作られた文や名前はセーブに入る。英語のまま残し、表示のときに訳す）
+            foreach (var gm in new[] { "XRL.Annals.QudHistoryFactory/GenerateNewSultanHistory", "XRL.Annals.QudHistoryFactory/GenerateVillageEraHistory",
+                                       "XRL.World.WorldFactory/BuildWorlds", "XRL.World.ZoneManager/GenerateZone", "HistoryKit.HistoricStringExpander/ExpandString" })
+            {
+                var sp = gm.Split('/');
+                var gt = TT(sp[0]);
+                if (gt == null) { Loader.Log("no type " + sp[0]); continue; }
+                foreach (var m in gt.GetMethods(ALL))
+                    if (m.Name == sp[1] && !m.IsAbstract)
+                        try { H.Patch(m, prefix: new HarmonyMethod(typeof(Patches).GetMethod(nameof(Gen_Pre), ALL)), finalizer: new HarmonyMethod(typeof(Patches).GetMethod(nameof(Gen_Fin), ALL))); }
+                        catch (Exception e) { Loader.Log("gen " + gm + ": " + e); }
+            }
             // 名前
             P(TT("XRL.World.DescriptionBuilder"), "ToString", Type.EmptyTypes, nameof(DB_Pre));
             P(TT("XRL.World.GameObject"), "IndefiniteArticle", new[] { typeof(bool), typeof(string), typeof(bool), typeof(bool) }, null, nameof(Art_Post));
@@ -211,6 +223,7 @@ namespace CoQJP
         // ---------- 変数の置換の前に原文を訳す ----------
         static void Process_Pre(StringBuilder Message)
         {
+            if (Gen > 0) return;
             if (Message == null || Message.Length == 0) return;
             var s = Message.ToString();
             var t = Tr.Src(s);
@@ -219,6 +232,7 @@ namespace CoQJP
 
         static void Process_Post(StringBuilder Message)
         {
+            if (Gen > 0) return;
             if (Message == null || Message.Length == 0) return;
             var s = Message.ToString();
             if (!Tr.HasJa(s)) return;
@@ -227,8 +241,14 @@ namespace CoQJP
         }
 
         // ---------- 名前の組み立て ----------
+        // 生成中の深さ（スレッドごと）。0 より大きい間は名前・文を英語のままにする
+        [ThreadStatic] public static int Gen;
+        static void Gen_Pre() { Gen++; }
+        static Exception Gen_Fin(Exception __exception) { if (Gen > 0) Gen--; return __exception; }
+
         static bool DB_Pre(DescriptionBuilder __instance, ref string __result)
         {
+            if (Gen > 0) return true;
             try { __result = Names.Build(__instance); return false; }
             catch (Exception e) { Loader.Log("DB: " + e); return true; }
         }

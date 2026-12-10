@@ -22,7 +22,7 @@ namespace CoQJP
         public bool Generic; // "{0} and {1}" のように前後が差し込みで固定部分が短い（語句にだけ使う）
     }
 
-    public static class Tr
+    public static partial class Tr
     {
         public static Dictionary<string, string> D = new Dictionary<string, string>(StringComparer.Ordinal);
         public static Dictionary<string, string> N = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -328,6 +328,8 @@ namespace CoQJP
             var n = Norm(s);
             if (!ReferenceEquals(n, s) && n != s && D.TryGetValue(n, out r)) return r;
             if (!HasLetters(s)) return s;
+            // 生成された歴史の文（文法の部品と骨組みで読む。TrHist.cs）
+            if (s.Length >= 40 && s.IndexOf(' ') > 0 && (r = HTry(s, depth)) != null) return r;
             // 色の包み（英語が残る部分訳は控えにして、全体の雛形を先に試す）
             string part = null;
             var m = wrapRe.Match(s);
@@ -421,6 +423,8 @@ namespace CoQJP
             // 雛形
             r = TryTpl(s, depth);
             if (r != null) return r;
+            // 短い歴史の語句（遺跡の名など）は、表と雛形で訳せなかったときだけ
+            if (s.Length >= 8 && s.Length < 40 && s.IndexOf(' ') > 0 && (r = HTry(s, depth)) != null) return r;
             // 行に分ける
             if (s.IndexOf('\n') >= 0)
             {
